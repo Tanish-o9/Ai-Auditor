@@ -1,0 +1,49 @@
+services:
+  - type: web
+    name: ai-auditor-api
+    runtime: docker
+    dockerfilePath: ./backend/Dockerfile
+    dockerContext: ./backend
+    dockerCommand: uvicorn main:app --host 0.0.0.0 --port $PORT
+    envVars:
+      - key: DATABASE_URL
+        fromDatabase:
+          name: ai-auditor-db
+          property: connectionString
+      - key: REDIS_URL
+        fromService:
+          name: ai-auditor-redis
+          type: redis
+          property: connectionString
+      - key: AUTH_SECRET
+        sync: false
+      - key: LLM_MODEL
+        value: gemini/gemini-2.5-flash
+
+  - type: worker
+    name: ai-auditor-worker
+    runtime: docker
+    dockerfilePath: ./backend/Dockerfile
+    dockerContext: ./backend
+    dockerCommand: celery -A worker.celery_app worker --loglevel=info
+    envVars:
+      - key: DATABASE_URL
+        fromDatabase:
+          name: ai-auditor-db
+          property: connectionString
+      - key: REDIS_URL
+        fromService:
+          name: ai-auditor-redis
+          type: redis
+          property: connectionString
+      - key: AUTH_SECRET
+        sync: false
+
+  - type: redis
+    name: ai-auditor-redis
+    ipAllowList: []
+
+databases:
+  - name: ai-auditor-db
+    databaseName: ai_auditor
+    user: auditor

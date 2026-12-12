@@ -1,0 +1,38 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install backend dependencies
+        run: |
+          pip install --no-cache-dir fastapi==0.115.6 uvicorn==0.34.0 celery[redis]==5.4.0 \
+            pydantic==2.10.4 sqlalchemy==2.0.36 psycopg[binary]==3.2.3 pgvector==0.3.6 \
+            tree-sitter==0.23.2 tree-sitter-python==0.23.6 tree-sitter-javascript==0.23.1 \
+            tree-sitter-typescript==0.23.2 gitpython==3.1.44 bandit==1.8.0 pip-audit==2.7.3 \
+            langgraph==0.2.60 litellm==1.57.4 pyjwt==2.10.1 cryptography==44.0.0 \
+            langfuse==2.57.0 pytest==8.3.4 httpx==0.28.1
+      - name: Run backend tests
+        run: pytest backend -v
+
+  frontend:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Install, typecheck, and build frontend
+        working-directory: frontend
+        run: |
+          npm ci
+          npx tsc --noEmit
+          npm run build
