@@ -12,8 +12,12 @@ function signApiToken(sub: string, email?: string | null): string {
 }
 
 export const { handlers, auth, signIn, signOut } = NextAuth({
+  secret: process.env.AUTH_SECRET ?? "dev-insecure-secret-change-me",
+  trustHost: true,
   providers: [
     GitHub({
+      clientId: process.env.AUTH_GITHUB_ID ?? "configure-github-client-id",
+      clientSecret: process.env.AUTH_GITHUB_SECRET ?? "configure-github-client-secret",
       authorization: { params: { scope: "read:user user:email" } },
     }),
   ],
