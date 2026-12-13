@@ -19,23 +19,29 @@ def exp_client(tmp_path: Path):
     session_cls = sessionmaker(bind=eng, autoflush=False, autocommit=False)
     db_mod.Base.metadata.create_all(bind=eng)
     with patch.object(db_mod, "engine", eng), patch.object(db_mod, "SessionLocal", session_cls):
-        yield TestClient(app)
+        yield TestClient(app), session_cls
 
 
-def test_explain_report_llm_and_fallback(exp_client: TestClient) -> None:
+def test_explain_report_llm_and_fallback(exp_client) -> None:
     """POST /scans/{id}/explain returns LLM explanation or clean fallback."""
+    client, session_cls = exp_client
     headers = {"Authorization": f"Bearer {jwt.encode({'sub': 'exp-user'}, auth_mod._auth_secret(), algorithm='HS256')}"}
     with patch("main.run_scan_task.delay"):
-        scan_id = exp_client.post("/scans", json={"repo_url": "https://github.com/octocat/Hello-World"}, headers=headers).json()["scan_id"]
+        scan_id = client.post("/scans", json={"repo_url": "https://github.com/octocat/Hello-World"}, headers=headers).json()["scan_id"]
+
+    db = session_cls()
+    db.add(db_mod.FindingRow(scan_id=scan_id, check="README", category="production_readiness", status="Missing", severity="medium", evidence="Missing README", fix="Add README"))
+    db.commit()
+    db.close()
 
     msg = type("Msg", (), {"content": "1. Safe\n2. Fix README"})()
     resp = type("Resp", (), {"choices": [type("C", (), {"message": msg})()]})()
     with patch("explain.litellm.completion", return_value=resp):
-        res = exp_client.post(f"/scans/{scan_id}/explain", headers=headers)
+        res = client.post(f"/scans/{scan_id}/explain", headers=headers)
     assert res.status_code == 200
     assert "Fix README" in res.json()["summary"]
 
     with patch("explain.litellm.completion", side_effect=RuntimeError("offline")):
-        fb = exp_client.post(f"/scans/{scan_id}/explain", headers=headers)
+        fb = client.post(f"/scans/{scan_id}/explain", headers=headers)
     assert fb.status_code == 200
-    assert "No findings" in fb.json()["summary"]
+    assert "Missing: 1" in fb.json()["summary"]
