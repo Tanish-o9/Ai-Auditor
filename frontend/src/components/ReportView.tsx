@@ -22,11 +22,13 @@ export function ReportView({
   onRefresh: () => Promise<void>;
 }) {
   const [filter, setFilter] = useState<string>("All");
+  const [query, setQuery] = useState("");
   const [selectedIdx, setSelectedIdx] = useState(0);
   const [copied, setCopied] = useState<"one" | "all" | null>(null);
 
   const sorted = [...findings].sort((a, b) => (SEV_RANK[a.severity] ?? 9) - (SEV_RANK[b.severity] ?? 9));
-  const visible = filter === "All" ? sorted : sorted.filter((f) => f.status === filter);
+  const q = query.trim().toLowerCase();
+  const visible = sorted.filter((f) => (filter === "All" || f.status === filter) && (!q || `${f.check} ${f.file ?? ""} ${f.evidence}`.toLowerCase().includes(q)));
   const active = visible[selectedIdx] ?? visible[0];
   const counts = {
     Done: findings.filter((f) => f.status === "Done").length,
@@ -86,14 +88,18 @@ export function ReportView({
           ))}
         </div>
 
-        <div className="mt-3 flex flex-wrap items-center gap-2 text-xs">
-          {(["All", "Missing", "Done", "Unverified", "Not checked"] as const).map((label) => (
-            <button key={label} type="button" onClick={() => { setFilter(label); setSelectedIdx(0); }}
-              className={cn("inline-flex items-center gap-1.5 rounded-[4px] border px-2 py-0.5", filter === label ? "border-cobalt bg-white font-medium text-cobalt" : "border-transparent text-slateMuted hover:text-ink")}>
-              {label !== "All" && <StatusSwatch status={label} />}
-              <span>{label} {label === "All" ? findings.length : counts[label]}</span>
-            </button>
-          ))}
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-xs">
+          <div className="flex flex-wrap items-center gap-2">
+            {(["All", "Missing", "Done", "Unverified", "Not checked"] as const).map((label) => (
+              <button key={label} type="button" onClick={() => { setFilter(label); setSelectedIdx(0); }}
+                className={cn("inline-flex items-center gap-1.5 rounded-[4px] border px-2 py-0.5", filter === label ? "border-cobalt bg-white font-medium text-cobalt" : "border-transparent text-slateMuted hover:text-ink")}>
+                {label !== "All" && <StatusSwatch status={label} />}
+                <span>{label} {label === "All" ? findings.length : counts[label]}</span>
+              </button>
+            ))}
+          </div>
+          <input value={query} onChange={(e) => { setQuery(e.target.value); setSelectedIdx(0); }} placeholder="Search check or file..."
+            className="w-48 rounded-[4px] border border-line bg-white px-2.5 py-1 text-xs text-ink placeholder:text-slateMuted focus:border-cobalt focus:outline-none" />
         </div>
       </div>
 
