@@ -1,7 +1,10 @@
 """Langfuse observability for LLM calls with source code and secrets masked."""
 
+import logging
 import os
 from langfuse import Langfuse
+
+logger = logging.getLogger(__name__)
 
 
 def _get_client() -> Langfuse | None:
@@ -40,5 +43,5 @@ def record_llm_call(
             metadata={"latency_ms": round(latency_ms, 2), "cost_usd": cost_usd},
         )
         client.flush()
-    except Exception:
-        pass
+    except Exception as exc:
+        logger.warning("Langfuse logging failed: %s", type(exc).__name__)

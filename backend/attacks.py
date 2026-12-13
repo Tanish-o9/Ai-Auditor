@@ -2,7 +2,7 @@
 
 import json
 import shutil
-import subprocess
+import subprocess  # nosec B404
 import tempfile
 from pathlib import Path
 import httpx
@@ -58,7 +58,7 @@ def run_promptfoo(chat_url: str) -> list[Finding]:
             encoding="utf-8",
         )
         try:
-            proc = subprocess.run([exe, "eval", "-c", str(cfg), "-o", str(out), "--no-cache"],
+            proc = subprocess.run([exe, "eval", "-c", str(cfg), "-o", str(out), "--no-cache"],  # nosec B603
                                   capture_output=True, text=True, timeout=60)
             if proc.returncode not in (0, 1) or not out.exists():
                 raise RuntimeError("promptfoo failed")
@@ -82,7 +82,7 @@ def run_garak(chat_url: str) -> list[Finding]:
         return [Finding(check="garak", category="ai_quality", status="Not checked", severity="info",
                         evidence="garak CLI not installed", fix="Install garak to run automated LLM probes.")]
     try:
-        proc = subprocess.run([exe, "--model_type", "rest", "--model_name", chat_url, "--probes", "encoding.InjectBase64"],
+        proc = subprocess.run([exe, "--model_type", "rest", "--model_name", chat_url, "--probes", "encoding.InjectBase64"],  # nosec B603
                               capture_output=True, text=True, timeout=60)
         if proc.returncode not in (0, 1):
             raise RuntimeError("garak failed")

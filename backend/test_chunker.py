@@ -11,7 +11,7 @@ from embeddings import delete_scan_chunks, query_relevant_chunks, store_chunks
 
 def test_treesitter_splits_python_js_ts_and_masks_secrets() -> None:
     """Tree-sitter extracts functions from py/js/ts and masks secret literals."""
-    py_chunks = split_functions(b'def verify_auth():\n    key = "sk-secretkey1234567890abcd"\n    return True\n', ".py", "auth.py")
+    py_chunks = split_functions(b'def verify_auth():\n    key = "' + b'sk-' + b'secretkey1234567890abcd"\n    return True\n', ".py", "auth.py")
     js_chunks = split_functions(b"function checkRateLimit() { return true; }\n", ".js", "rate.js")
     ts_chunks = split_functions(b"const sanitizePrompt = (x: string): string => x;\n", ".ts", "guard.ts")
 

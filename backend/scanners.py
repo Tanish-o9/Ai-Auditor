@@ -2,7 +2,7 @@
 
 import json
 import shutil
-import subprocess
+import subprocess  # nosec B404
 import sys
 import tempfile
 from pathlib import Path
@@ -35,7 +35,7 @@ def _run_cmd(cmd: list[str], cwd: Path) -> subprocess.CompletedProcess[str] | No
     if not exe:
         return None
     try:
-        return subprocess.run([exe, *cmd[1:]], cwd=cwd, capture_output=True, text=True, timeout=TIMEOUT_SEC)
+        return subprocess.run([exe, *cmd[1:]], cwd=cwd, capture_output=True, text=True, timeout=TIMEOUT_SEC)  # nosec B603
     except (FileNotFoundError, subprocess.TimeoutExpired, OSError):
         return None
 

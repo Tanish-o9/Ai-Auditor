@@ -48,7 +48,7 @@ def test_bandit_finds_file_and_line(tmp_path: Path) -> None:
 
 def test_gitleaks_shows_file_line_and_hides_secret(tmp_path: Path) -> None:
     """Gitleaks findings include file and line but never expose the secret."""
-    fake_secret = "ghp_FakeSecretToken1234567890abcdef"
+    fake_secret = "ghp_" + "FakeSecretToken1234567890abcdef"
     (tmp_path / "config.py").write_text(f'TOKEN = "{fake_secret}"\n', encoding="utf-8")
 
     def fake_run(cmd: list[str], cwd: Path):

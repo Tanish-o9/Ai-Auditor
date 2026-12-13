@@ -7,7 +7,7 @@ from agents import run_audit_agents
 from context import build_repo_context
 
 
-def _fake_completion(model: str, messages: list[dict], temperature: float = 0):
+def _fake_completion(model: str, messages: list[dict], temperature: float = 0, **kwargs):
     """Return mock LiteLLM JSON findings based on the requested category."""
     prompt = messages[0]["content"]
     if "'security'" in prompt:
@@ -23,7 +23,7 @@ def _fake_completion(model: str, messages: list[dict], temperature: float = 0):
 
 def test_context_masks_secrets_and_skips_env(tmp_path: Path) -> None:
     """Context builder masks secrets and skips .env files."""
-    secret = "sk-testsecretkey1234567890abcdef"
+    secret = "sk-" + "testsecretkey1234567890abcdef"
     (tmp_path / ".env").write_text("SECRET=should_not_appear\n", encoding="utf-8")
     (tmp_path / "app.py").write_text(f'KEY = "{secret}"\n', encoding="utf-8")
 

@@ -1,12 +1,15 @@
 """Embedding storage and pgvector similarity retrieval for code chunks."""
 
 import hashlib
+import logging
 import math
 import os
 import re
 import litellm
 from sqlalchemy.orm import Session
 from db import CodeChunk
+
+logger = logging.getLogger(__name__)
 
 EMBED_DIM = 768
 
@@ -31,8 +34,8 @@ def embed_text(text: str) -> list[float]:
             if len(vec) >= EMBED_DIM:
                 return vec[:EMBED_DIM]
             return vec + [0.0] * (EMBED_DIM - len(vec))
-        except Exception:
-            pass
+        except Exception as exc:
+            logger.warning("Embedding model failed, using fallback: %s", type(exc).__name__)
     return _fallback_vector(text)
 
 
