@@ -3,12 +3,21 @@
 import { useState } from "react";
 import { Check, Copy, Download } from "lucide-react";
 import { buildFixPrompt, buildMarkdownReport, type Finding, type ScanSummary } from "@/lib/api";
-import { Badge, Button, Card } from "./ui";
-
-const CATEGORIES = ["security", "ai_quality", "production_readiness"] as const;
+import { Button, cn, StatusSwatch, statusClass } from "./ui";
 
 export function ReportView({ scan, findings }: { scan: ScanSummary; findings: Finding[] }) {
-  const [copiedIdx, setCopiedIdx] = useState<number | null>(null);
+  const [selectedIdx, setSelectedIdx] = useState(0);
+  const [copied, setCopied] = useState(false);
+
+  const counts = {
+    Done: findings.filter((f) => f.status === "Done").length,
+    Missing: findings.filter((f) => f.status === "Missing").length,
+    Unverified: findings.filter((f) => f.status === "Unverified").length,
+    "Not checked": findings.filter((f) => f.status === "Not checked").length,
+  };
+  const incomplete = counts.Unverified + counts["Not checked"];
+  const repoName = scan.repo_url.replace("https://github.com/", "");
+  const active = findings[selectedIdx] ?? findings[0];
 
   function downloadMd() {
     const blob = new Blob([buildMarkdownReport(scan, findings)], { type: "text/markdown" });
@@ -20,69 +29,114 @@ export function ReportView({ scan, findings }: { scan: ScanSummary; findings: Fi
     URL.revokeObjectURL(url);
   }
 
-  async function copyPrompt(f: Finding, idx: number) {
+  async function copyPrompt(f: Finding) {
     await navigator.clipboard.writeText(buildFixPrompt(f));
-    setCopiedIdx(idx);
-    setTimeout(() => setCopiedIdx(null), 1500);
+    setCopied(true);
+    setTimeout(() => setCopied(false), 1500);
   }
 
   return (
-    <Card className="space-y-5">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h2 className="text-lg font-semibold">Scan #{scan.id} Report</h2>
-          <p className="text-xs text-slate-400">{scan.repo_url}</p>
+    <section className="border border-line bg-white">
+      <div className="border-b border-line bg-mist px-6 py-5">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <h2 className="text-[24px] font-semibold leading-tight text-ink">{repoName}</h2>
+            <p className="mt-1 text-xs text-slateMuted">
+              {counts.Missing} issues need fixing. {incomplete} checks could not be completed. ({counts.Done}/{findings.length} Done)
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={downloadMd}
+            className="inline-flex items-center gap-1.5 rounded-[6px] border border-line bg-white px-3 py-1.5 text-xs font-medium text-ink hover:border-cobalt focus:outline-none focus:ring-2 focus:ring-cobalt"
+          >
+            <Download className="h-3.5 w-3.5" /> Markdown
+          </button>
         </div>
-        <div className="flex items-center gap-3">
-          <span className="rounded-lg bg-slate-950 px-3 py-1.5 font-mono text-sm font-bold text-indigo-400">
-            {findings.filter((f) => f.status === "Done").length} / {findings.length} Done
-          </span>
-          <Button onClick={downloadMd} className="bg-slate-800 hover:bg-slate-700">
-            <Download className="mr-1.5 h-4 w-4" /> Markdown
-          </Button>
+
+        <div className="mt-4 flex flex-wrap gap-1" role="list" aria-label="Coverage map">
+          {findings.map((f, i) => (
+            <button
+              key={`${f.check}-${i}`}
+              type="button"
+              onClick={() => setSelectedIdx(i)}
+              aria-label={`${f.check}: ${f.status}`}
+              title={`${f.check} (${f.status})`}
+              className={cn(
+                "h-6 w-5 transition-transform focus:outline-none focus:ring-2 focus:ring-cobalt focus:ring-offset-1",
+                statusClass(f.status),
+                i === selectedIdx && "ring-2 ring-cobalt ring-offset-1"
+              )}
+            />
+          ))}
+        </div>
+
+        <div className="mt-3 flex flex-wrap items-center gap-4 text-xs text-slateMuted">
+          {(["Done", "Missing", "Unverified", "Not checked"] as const).map((label) => (
+            <span key={label} className="inline-flex items-center gap-1.5">
+              <StatusSwatch status={label} />
+              <span>{label} {counts[label]}</span>
+            </span>
+          ))}
         </div>
       </div>
 
-      {CATEGORIES.map((cat) => {
-        const group = findings.filter((f) => f.category === cat);
-        if (group.length === 0) return null;
-        return (
-          <div key={cat} className="space-y-2">
-            <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-400">
-              {cat.replace("_", " ")}
-            </h3>
-            {group.map((f, i) => {
-              const key = findings.indexOf(f);
-              return (
-                <div key={`${cat}-${i}`} className="rounded-lg border border-slate-800 bg-slate-950 p-3 text-sm">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="font-mono font-medium text-slate-100">{f.check}</span>
-                    <div className="flex items-center gap-2">
-                      <Badge status={f.status} />
-                      {f.status !== "Done" && (
-                        <button
-                          type="button"
-                          onClick={() => copyPrompt(f, key)}
-                          className="inline-flex items-center gap-1 rounded border border-slate-700 px-2 py-0.5 text-xs text-slate-300 hover:bg-slate-800"
-                        >
-                          {copiedIdx === key ? <Check className="h-3 w-3 text-emerald-400" /> : <Copy className="h-3 w-3" />}
-                          Fix Prompt
-                        </button>
-                      )}
-                    </div>
-                  </div>
-                  {f.file && (
-                    <p className="mt-1 font-mono text-xs text-indigo-300">
-                      {f.file}{f.line ? `:${f.line}` : ""}
+      {active && (
+        <div className="grid grid-cols-1 divide-y divide-line md:grid-cols-12 md:divide-x md:divide-y-0">
+          <div className="max-h-[540px] divide-y divide-line overflow-y-auto md:col-span-5">
+            {findings.map((f, i) => (
+              <button
+                key={`${f.check}-${i}`}
+                type="button"
+                onClick={() => setSelectedIdx(i)}
+                className={cn(
+                  "flex w-full items-start justify-between gap-3 px-4 py-3 text-left hover:bg-mist focus:outline-none focus:ring-2 focus:ring-inset focus:ring-cobalt",
+                  i === selectedIdx && "border-l-2 border-l-cobalt bg-mist"
+                )}
+              >
+                <div className="flex min-w-0 items-start gap-2.5">
+                  <StatusSwatch status={f.status} />
+                  <div className="min-w-0">
+                    <p className="truncate text-sm font-medium text-ink">{f.check}</p>
+                    <p className="truncate font-mono text-xs text-slateMuted">
+                      {f.file ? `${f.file}${f.line ? `:${f.line}` : ""}` : f.status}
                     </p>
-                  )}
-                  <p className="mt-1 text-xs text-slate-300">{f.evidence}</p>
+                  </div>
                 </div>
-              );
-            })}
+                <span className="shrink-0 text-xs capitalize text-slateMuted">{f.severity}</span>
+              </button>
+            ))}
           </div>
-        );
-      })}
-    </Card>
+
+          <div className="space-y-4 p-6 md:col-span-7">
+            <div>
+              <h3 className="text-[18px] font-semibold text-ink">{active.check}</h3>
+              <p className="mt-1 text-xs text-slateMuted">
+                Category: {active.category.replace("_", " ")} · Status: {active.status} · Severity: {active.severity}
+              </p>
+            </div>
+
+            <div>
+              <p className="text-xs font-semibold text-ink">Evidence</p>
+              <pre className="mt-1.5 overflow-x-auto rounded-[4px] border border-line bg-mist p-3 font-mono text-xs text-ink whitespace-pre-wrap">
+                {active.file ? `${active.file}${active.line ? `, line ${active.line}` : ""}\n` : ""}{active.evidence}
+              </pre>
+            </div>
+
+            <div>
+              <p className="text-xs font-semibold text-ink">How to fix</p>
+              <p className="mt-1 text-sm text-slateMuted">{active.fix}</p>
+            </div>
+
+            {active.status !== "Done" && (
+              <Button onClick={() => copyPrompt(active)}>
+                {copied ? <Check className="mr-1.5 h-4 w-4" /> : <Copy className="mr-1.5 h-4 w-4" />}
+                {copied ? "Copied" : "Copy fix prompt"}
+              </Button>
+            )}
+          </div>
+        </div>
+      )}
+    </section>
   );
 }

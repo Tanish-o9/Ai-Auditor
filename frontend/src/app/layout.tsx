@@ -4,18 +4,14 @@ import "./globals.css";
 
 export const metadata: Metadata = {
   title: "AI Auditor",
-  description: "Audit AI applications for security, quality, and production readiness.",
+  description: "Security, AI quality, and production readiness inspection report.",
 };
 
-/** Root layout wrapping all pages. */
-export default function RootLayout({
-  children,
-}: Readonly<{
-  children: React.ReactNode;
-}>) {
+/** Root layout wrapping all pages in light inspection theme. */
+export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
     <html lang="en">
-      <body className="min-h-screen bg-slate-950 text-slate-100 antialiased">
+      <body className="min-h-screen bg-white font-sans text-sm text-ink antialiased">
         <SessionProvider>{children}</SessionProvider>
       </body>
     </html>

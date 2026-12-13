@@ -1,28 +1,16 @@
 import { clsx, type ClassValue } from "clsx";
 import { twMerge } from "tailwind-merge";
-import type { ButtonHTMLAttributes, InputHTMLAttributes, ReactNode } from "react";
+import type { ButtonHTMLAttributes, InputHTMLAttributes } from "react";
 
 export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
 }
 
-export function Card({ children, className }: { children: ReactNode; className?: string }) {
-  return (
-    <div className={cn("rounded-xl border border-slate-800 bg-slate-900 p-5 shadow", className)}>
-      {children}
-    </div>
-  );
-}
-
-export function Button({
-  children,
-  className,
-  ...props
-}: ButtonHTMLAttributes<HTMLButtonElement>) {
+export function Button({ children, className, ...props }: ButtonHTMLAttributes<HTMLButtonElement>) {
   return (
     <button
       className={cn(
-        "inline-flex items-center justify-center rounded-md bg-indigo-600 px-4 py-2 text-sm font-medium text-white transition hover:bg-indigo-500 disabled:opacity-50",
+        "inline-flex items-center justify-center rounded-[6px] bg-cobalt px-4 py-2 text-sm font-medium text-white transition-opacity hover:opacity-90 focus:outline-none focus:ring-2 focus:ring-cobalt focus:ring-offset-1 disabled:opacity-50",
         className
       )}
       {...props}
@@ -36,7 +24,7 @@ export function Input({ className, ...props }: InputHTMLAttributes<HTMLInputElem
   return (
     <input
       className={cn(
-        "w-full rounded-md border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-slate-100 placeholder:text-slate-500 focus:border-indigo-500 focus:outline-none",
+        "w-full rounded-[6px] border border-line bg-white px-3 py-2 text-sm text-ink placeholder:text-slateMuted focus:border-cobalt focus:outline-none",
         className
       )}
       {...props}
@@ -44,18 +32,14 @@ export function Input({ className, ...props }: InputHTMLAttributes<HTMLInputElem
   );
 }
 
-const STATUS_STYLE: Record<string, string> = {
-  Done: "bg-emerald-500/15 text-emerald-300 border-emerald-500/30",
-  Missing: "bg-rose-500/15 text-rose-300 border-rose-500/30",
-  Unverified: "bg-amber-500/15 text-amber-300 border-amber-500/30",
-  "Not checked": "bg-slate-500/15 text-slate-300 border-slate-500/30",
-};
+export function statusClass(status: string): string {
+  if (status === "Done") return "bg-done";
+  if (status === "Missing") return "bg-missing";
+  if (status === "Unverified") return "stripe-amber";
+  return "border border-dashed border-line bg-white";
+}
 
-export function Badge({ status }: { status: string }) {
-  const style = STATUS_STYLE[status] ?? STATUS_STYLE["Not checked"];
-  return (
-    <span className={cn("rounded-full border px-2.5 py-0.5 text-xs font-medium", style)}>
-      {status}
-    </span>
-  );
+export function StatusSwatch({ status, size = "sm" }: { status: string; size?: "sm" | "md" }) {
+  const dim = size === "md" ? "h-5 w-4" : "h-3 w-3";
+  return <span aria-hidden="true" className={cn("inline-block shrink-0", dim, statusClass(status))} />;
 }

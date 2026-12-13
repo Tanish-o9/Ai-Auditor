@@ -1,39 +1,80 @@
 "use client";
 
-import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import type { ScanSummary } from "@/lib/api";
-import { Card } from "./ui";
 
-export function ScoreChart({ scans }: { scans: ScanSummary[] }) {
-  const completed = scans
-    .filter((s) => s.status === "done")
-    .slice(0, 10)
-    .reverse()
-    .map((s) => ({ name: `#${s.id}`, done: s.done_count, total: s.total_count }));
+export function ScoreChart({
+  scans,
+  onSelect,
+}: {
+  scans: ScanSummary[];
+  onSelect: (scan: ScanSummary) => void;
+}) {
+  const completed = scans.filter((s) => s.status === "done");
+  const chartData = completed.slice(0, 10).reverse().map((s) => ({
+    name: `#${s.id}`,
+    done: s.done_count,
+  }));
 
-  if (completed.length === 0) {
-    return null;
+  if (scans.length === 0) {
+    return (
+      <div className="border border-line bg-mist p-6 text-sm text-slateMuted">
+        No scans yet. Paste a GitHub repo link to run your first inspection.
+      </div>
+    );
   }
 
   return (
-    <Card>
-      <h2 className="mb-3 text-sm font-semibold text-slate-200">
-        Before vs After (Done Items)
-      </h2>
-      <div className="h-56 w-full">
-        <ResponsiveContainer width="100%" height="100%">
-          <BarChart data={completed}>
-            <CartesianGrid strokeDasharray="3 3" stroke="#1e293b" />
-            <XAxis dataKey="name" stroke="#94a3b8" fontSize={12} />
-            <YAxis allowDecimals={false} stroke="#94a3b8" fontSize={12} />
-            <Tooltip
-              contentStyle={{ backgroundColor: "#0f172a", borderColor: "#334155" }}
-            />
-            <Bar dataKey="done" name="Done" fill="#10b981" radius={[4, 4, 0, 0]} />
-            <Bar dataKey="total" name="Total" fill="#6366f1" radius={[4, 4, 0, 0]} />
-          </BarChart>
-        </ResponsiveContainer>
+    <div className="space-y-6">
+      {chartData.length > 1 && (
+        <div className="border border-line bg-white p-5">
+          <h2 className="mb-3 text-sm font-semibold text-ink">Done Items Across Scans</h2>
+          <div className="h-48 w-full">
+            <ResponsiveContainer width="100%" height="100%">
+              <LineChart data={chartData}>
+                <CartesianGrid stroke="#D9DEE7" strokeDasharray="3 3" />
+                <XAxis dataKey="name" stroke="#566175" fontSize={12} />
+                <YAxis allowDecimals={false} stroke="#566175" fontSize={12} />
+                <Tooltip contentStyle={{ backgroundColor: "#FFFFFF", borderColor: "#D9DEE7", color: "#17202E" }} />
+                <Line type="monotone" dataKey="done" stroke="#2448C9" strokeWidth={2} dot={{ r: 3 }} />
+              </LineChart>
+            </ResponsiveContainer>
+          </div>
+        </div>
+      )}
+
+      <div className="overflow-x-auto border border-line bg-white">
+        <table className="w-full text-left text-sm">
+          <thead className="border-b border-line bg-mist text-xs text-slateMuted">
+            <tr>
+              <th className="px-4 py-2.5 font-medium">Repo</th>
+              <th className="px-4 py-2.5 font-medium">Date</th>
+              <th className="px-4 py-2.5 font-medium">Done / Total</th>
+              <th className="px-4 py-2.5 font-medium">Status</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-line">
+            {scans.map((s) => (
+              <tr
+                key={s.id}
+                onClick={() => onSelect(s)}
+                className="cursor-pointer hover:bg-mist"
+              >
+                <td className="px-4 py-2.5 font-mono text-xs text-cobalt">
+                  #{s.id} {s.repo_url.replace("https://github.com/", "")}
+                </td>
+                <td className="px-4 py-2.5 text-xs text-slateMuted">
+                  {new Date(s.created_at).toLocaleDateString()}
+                </td>
+                <td className="px-4 py-2.5 font-mono text-xs text-ink">
+                  {s.status === "done" ? `${s.done_count} / ${s.total_count}` : "—"}
+                </td>
+                <td className="px-4 py-2.5 text-xs text-slateMuted">{s.status}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
       </div>
-    </Card>
+    </div>
   );
 }
