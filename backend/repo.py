@@ -32,7 +32,7 @@ def clone_repo_shallow(repo_url: str, access_token: str | None = None) -> Path:
         basic = base64.b64encode(f"x-access-token:{access_token}".encode("utf-8")).decode("ascii")
         opts.extend(["--config", f"http.extraHeader=Authorization: Basic {basic}"])
     try:
-        Repo.clone_from(repo_url, temp_dir, depth=1, multi_options=opts)
+        Repo.clone_from(repo_url, temp_dir, depth=1, multi_options=opts, allow_unsafe_options=True)
         remove_symlinks(temp_dir)
         return temp_dir
     except Exception:
