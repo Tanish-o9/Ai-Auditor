@@ -14,7 +14,7 @@ from sqlalchemy import desc
 from sqlalchemy.orm import Session
 from attacks import run_attack_tests
 from auth import encrypt_token, get_current_user
-from db import FindingRow, Scan, User, get_db, init_db
+from db import CodeChunk, FindingRow, Scan, User, get_db, init_db
 from models import AttackTestRequest, Finding, RagEvalRequest, ScanCreated, ScanRequest, ScanSummary
 from rag_eval import evaluate_rag_samples
 from scoring import compute_score
@@ -36,7 +36,7 @@ async def lifespan(_app: FastAPI):
 
 app = FastAPI(title="AI Auditor API", lifespan=lifespan)
 app.add_middleware(
-    CORSMiddleware, allow_origins=CORS_ORIGINS, allow_methods=["GET", "POST"], allow_headers=["*"],
+    CORSMiddleware, allow_origins=CORS_ORIGINS, allow_methods=["GET", "POST", "DELETE"], allow_headers=["*"],
 )
 
 
@@ -45,14 +45,12 @@ class TokenUpdate(BaseModel):
 
     access_token: str
 
-
 def _owned_scan(scan_id: int, user: User, db: Session) -> Scan:
     """Return a scan owned by user or raise 404."""
     scan = db.get(Scan, scan_id)
     if not scan or scan.user_id != user.id:
         raise HTTPException(status_code=404, detail="Scan not found")
     return scan
-
 
 def _to_summary(scan: Scan, db: Session) -> ScanSummary:
     """Build ScanSummary with computed score and counts from persisted findings."""
@@ -64,12 +62,10 @@ def _to_summary(scan: Scan, db: Session) -> ScanSummary:
         error=scan.error, created_at=scan.created_at,
     )
 
-
 @app.get("/health")
 def health() -> dict[str, str]:
     """Return service health status."""
     return {"status": "healthy"}
-
 
 @app.post("/auth/github-token", status_code=204)
 def save_github_token(
@@ -110,6 +106,16 @@ def list_scans(user: User = Depends(get_current_user), db: Session = Depends(get
 def get_scan(scan_id: int, user: User = Depends(get_current_user), db: Session = Depends(get_db)) -> ScanSummary:
     """Return status and metadata for a scan owned by the user."""
     return _to_summary(_owned_scan(scan_id, user, db), db)
+
+
+@app.delete("/scans/{scan_id}", status_code=204)
+def delete_scan(scan_id: int, user: User = Depends(get_current_user), db: Session = Depends(get_db)) -> None:
+    """Delete a scan and its findings owned by the authenticated user."""
+    scan = _owned_scan(scan_id, user, db)
+    db.query(FindingRow).filter(FindingRow.scan_id == scan_id).delete()
+    db.query(CodeChunk).filter(CodeChunk.scan_id == scan_id).delete()
+    db.delete(scan)
+    db.commit()
 
 
 @app.get("/scans/{scan_id}/report", response_model=list[Finding])

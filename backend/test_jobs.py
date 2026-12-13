@@ -50,6 +50,8 @@ def test_scan_queues_and_transitions_to_done(test_client: TestClient, tmp_path: 
     assert test_client.get(f"/scans/{scan_id}", headers=headers).json()["status"] == "done"
     assert len(test_client.get(f"/scans/{scan_id}/report", headers=headers).json()) == 1
     assert len(test_client.get("/scans", headers=headers).json()) == 1
+    assert test_client.delete(f"/scans/{scan_id}", headers=headers).status_code == 204
+    assert test_client.get(f"/scans/{scan_id}", headers=headers).status_code == 404
 
 
 def test_repo_size_limit_and_404(test_client: TestClient, tmp_path: Path) -> None:

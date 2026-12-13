@@ -1,20 +1,22 @@
 "use client";
 
+import { RotateCw, Trash2 } from "lucide-react";
 import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import type { ScanSummary } from "@/lib/api";
 
 export function ScoreChart({
   scans,
   onSelect,
+  onRescan,
+  onDelete,
 }: {
   scans: ScanSummary[];
   onSelect: (scan: ScanSummary) => void;
+  onRescan: (repoUrl: string) => void;
+  onDelete: (scanId: number) => void;
 }) {
   const completed = scans.filter((s) => s.status === "done");
-  const chartData = completed.slice(0, 10).reverse().map((s) => ({
-    name: `#${s.id}`,
-    done: s.done_count,
-  }));
+  const chartData = completed.slice(0, 10).reverse().map((s) => ({ name: `#${s.id}`, done: s.done_count }));
 
   if (scans.length === 0) {
     return (
@@ -51,25 +53,24 @@ export function ScoreChart({
               <th className="px-4 py-2.5 font-medium">Date</th>
               <th className="px-4 py-2.5 font-medium">Done / Total</th>
               <th className="px-4 py-2.5 font-medium">Status</th>
+              <th className="px-4 py-2.5 font-medium text-right">Actions</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-line">
             {scans.map((s) => (
-              <tr
-                key={s.id}
-                onClick={() => onSelect(s)}
-                className="cursor-pointer hover:bg-mist"
-              >
-                <td className="px-4 py-2.5 font-mono text-xs text-cobalt">
-                  #{s.id} {s.repo_url.replace("https://github.com/", "")}
-                </td>
-                <td className="px-4 py-2.5 text-xs text-slateMuted">
-                  {new Date(s.created_at).toLocaleDateString()}
-                </td>
-                <td className="px-4 py-2.5 font-mono text-xs text-ink">
-                  {s.status === "done" ? `${s.done_count} / ${s.total_count}` : "—"}
-                </td>
+              <tr key={s.id} onClick={() => onSelect(s)} className="cursor-pointer hover:bg-mist">
+                <td className="px-4 py-2.5 font-mono text-xs text-cobalt">#{s.id} {s.repo_url.replace("https://github.com/", "")}</td>
+                <td className="px-4 py-2.5 text-xs text-slateMuted">{new Date(s.created_at).toLocaleDateString()}</td>
+                <td className="px-4 py-2.5 font-mono text-xs text-ink">{s.status === "done" ? `${s.done_count} / ${s.total_count}` : "—"}</td>
                 <td className="px-4 py-2.5 text-xs text-slateMuted">{s.status}</td>
+                <td className="px-4 py-2.5 text-right" onClick={(e) => e.stopPropagation()}>
+                  <button type="button" onClick={() => onRescan(s.repo_url)} title="Re-scan" className="mr-2 text-slateMuted hover:text-cobalt">
+                    <RotateCw className="inline h-3.5 w-3.5" />
+                  </button>
+                  <button type="button" onClick={() => onDelete(s.id)} title="Delete scan" className="text-slateMuted hover:text-missing">
+                    <Trash2 className="inline h-3.5 w-3.5" />
+                  </button>
+                </td>
               </tr>
             ))}
           </tbody>

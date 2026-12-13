@@ -32,15 +32,20 @@ def run_scan_task(scan_id: int, repo_url: str) -> None:
         scan = db.get(Scan, scan_id)
         if not scan:
             return
-        scan.status = "running"
+        scan.status = "cloning"
         db.commit()
 
         user = db.get(User, scan.user_id) if scan.user_id else None
         token = decrypt_token(user.encrypted_token) if user else None
         repo_dir = clone_repo_shallow(repo_url, access_token=token)
         check_repo_size(repo_dir)
+
+        scan.status = "scanning"
+        db.commit()
         findings = run_all_scanners(repo_dir)
 
+        scan.status = "ai_review"
+        db.commit()
         chunks, repo_files = chunk_repository(repo_dir)
         store_chunks(db, scan_id, chunks)
         cat_ctx = {

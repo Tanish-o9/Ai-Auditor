@@ -20,31 +20,50 @@ export interface ScanSummary {
   created_at: string;
 }
 
+export interface RagSample {
+  question: string;
+  answer: string;
+  contexts: string[];
+  expected_answer: string;
+}
+
 const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
 
 async function request<T>(path: string, token?: string, init?: RequestInit): Promise<T> {
   const headers: Record<string, string> = { ...(init?.headers as Record<string, string>) };
-  if (token) {
-    headers.Authorization = `Bearer ${token}`;
-  }
+  if (token) headers.Authorization = `Bearer ${token}`;
   const res = await fetch(`${API_URL}${path}`, { ...init, headers });
   if (!res.ok) {
     const body = await res.json().catch(() => ({}));
     throw new Error(body.detail ?? `HTTP ${res.status}`);
   }
-  return res.json() as Promise<T>;
+  return (res.status === 204 ? undefined : res.json()) as Promise<T>;
 }
 
 export const checkHealth = () => request<{ status: string }>("/health");
 export const listScans = (token: string) => request<ScanSummary[]>("/scans", token);
 export const getScan = (id: number, token: string) => request<ScanSummary>(`/scans/${id}`, token);
 export const getReport = (id: number, token: string) => request<Finding[]>(`/scans/${id}/report`, token);
+export const deleteScan = (id: number, token: string) => request<void>(`/scans/${id}`, token, { method: "DELETE" });
 
 export const submitScan = (repoUrl: string, token: string) =>
   request<{ scan_id: number; status: string }>("/scans", token, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ repo_url: repoUrl }),
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ repo_url: repoUrl }),
+  });
+
+export const saveGithubToken = (accessToken: string, token: string) =>
+  request<void>("/auth/github-token", token, {
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ access_token: accessToken }),
+  });
+
+export const runAttackTests = (id: number, chatUrl: string, ownsTarget: boolean, token: string) =>
+  request<Finding[]>(`/scans/${id}/attack-tests`, token, {
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ chat_url: chatUrl, owns_target: ownsTarget }),
+  });
+
+export const runRagEval = (id: number, samples: RagSample[], token: string) =>
+  request<Finding[]>(`/scans/${id}/rag-eval`, token, {
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ samples }),
   });
 
 export function buildFixPrompt(f: Finding): string {
@@ -54,11 +73,7 @@ export function buildFixPrompt(f: Finding): string {
 
 export function buildMarkdownReport(scan: ScanSummary, findings: Finding[]): string {
   const doneCount = findings.filter((f) => f.status === "Done").length;
-  const lines = [
-    `# AI Auditor Report — ${scan.repo_url}`,
-    `Done: ${doneCount}/${findings.length} | Status: ${scan.status}`,
-    "",
-  ];
+  const lines = [`# AI Auditor Report — ${scan.repo_url}`, `Done: ${doneCount}/${findings.length} | Status: ${scan.status}`, ""];
   for (const f of findings) {
     const loc = f.file ? ` (${f.file}${f.line ? `:${f.line}` : ""})` : "";
     lines.push(`- **[${f.status}]** \`${f.check}\` (${f.category}, ${f.severity})${loc}: ${f.evidence} — *Fix:* ${f.fix}`);
