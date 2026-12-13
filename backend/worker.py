@@ -44,7 +44,7 @@ def run_scan_task(scan_id: int, repo_url: str) -> None:
         chunks, repo_files = chunk_repository(repo_dir)
         store_chunks(db, scan_id, chunks)
         cat_ctx = {
-            cat: query_relevant_chunks(db, scan_id, f"{cat} {' '.join(checks)}")
+            cat: query_relevant_chunks(db, scan_id, f"{cat} {' '.join(checks)}", limit=4)
             for cat, checks in CATEGORY_CHECKS.items()
         }
         findings.extend(run_audit_agents("", repo_files, category_contexts=cat_ctx))
