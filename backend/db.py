@@ -70,11 +70,17 @@ class CodeChunk(Base):
 
 
 def init_db() -> None:
-    """Create pgvector extension (on Postgres) and database tables."""
+    """Create pgvector extension (on Postgres), tables, and recover stale scans."""
     if not engine.dialect.name.startswith("sqlite"):
         with engine.begin() as conn:
             conn.execute(text("CREATE EXTENSION IF NOT EXISTS vector"))
     Base.metadata.create_all(bind=engine)
+    with SessionLocal() as db:
+        db.query(Scan).filter(Scan.status.in_(["cloning", "scanning", "ai_review", "running"])).update(
+            {"status": "failed", "error": "Interrupted by server restart; please re-scan."},
+            synchronize_session=False,
+        )
+        db.commit()
 
 
 def get_db():

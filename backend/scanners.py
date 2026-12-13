@@ -8,7 +8,7 @@ import tempfile
 from pathlib import Path
 from models import Finding
 
-TIMEOUT_SEC = 120
+TIMEOUT_SEC = 45
 
 
 def _not_checked(check: str, reason: str) -> list[Finding]:
@@ -50,7 +50,7 @@ def _parse_json(text: str) -> dict | list | None:
 
 def run_semgrep(repo_dir: Path) -> list[Finding]:
     """Run Semgrep static analysis on the repository."""
-    proc = _run_cmd(["semgrep", "scan", "--config", "auto", "--json", "--quiet", str(repo_dir)], repo_dir)
+    proc = _run_cmd(["semgrep", "scan", "--config", "auto", "--jobs", "1", "--timeout", "25", "--json", "--quiet", str(repo_dir)], repo_dir)
     if proc is None or proc.returncode not in (0, 1):
         return _not_checked("semgrep", "Semgrep missing or failed")
     data = _parse_json(proc.stdout)
