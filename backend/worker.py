@@ -18,7 +18,7 @@ celery_app.conf.update(
     task_soft_time_limit=300,
     task_time_limit=360,
     broker_connection_retry_on_startup=False,
-    broker_transport_options={"max_retries": 0, "socket_connect_timeout": 2},
+    broker_transport_options={"max_retries": 0, "socket_connect_timeout": 1, "socket_timeout": 1},
 )
 
 

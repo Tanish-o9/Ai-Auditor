@@ -40,7 +40,7 @@ export default function HomePage() {
           setScans(await listScans(token));
         }
       } catch { clearInterval(timer); }
-    }, 2000);
+    }, 1000);
     return () => clearInterval(timer);
   }, [activeScan, token]);
 
@@ -48,11 +48,12 @@ export default function HomePage() {
     if (!token) return;
     setError(null);
     setSubmitting(true);
+    setActiveScan(null);
+    setFindings([]);
     setTab("new");
     try {
       const created = await submitScan(url, token);
       setActiveScan(await getScan(created.scan_id, token));
-      setFindings([]);
       setScans(await listScans(token));
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not start scan. Check the GitHub URL.");
@@ -128,7 +129,9 @@ export default function HomePage() {
               </form>
               {error && <p className="text-xs text-missing">{error}</p>}
             </section>
-            {activeScan && ACTIVE_STATES.has(activeScan.status) && <ScanProgress scan={activeScan} />}
+            {(submitting || (activeScan && ACTIVE_STATES.has(activeScan.status))) && (
+              <ScanProgress scan={activeScan} submitting={submitting} />
+            )}
             {activeScan?.status === "failed" && <div className="border border-missing bg-white p-4 text-xs text-missing">Scan failed: {activeScan.error}. Verify the repository URL is accessible and try again.</div>}
             {activeScan?.status === "done" && <ReportView scan={activeScan} findings={findings} token={token} onRescan={(u) => { setRepoUrl(u); startScan(u); }} onRefresh={async () => { setFindings(await getReport(activeScan.id, token)); setScans(await listScans(token)); }} />}
             {!activeScan && scans.length > 0 && <ScoreChart scans={scans.slice(0, 5)} onSelect={selectScan} onRescan={(u) => { setRepoUrl(u); startScan(u); }} onDelete={handleDelete} />}
