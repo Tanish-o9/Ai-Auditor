@@ -40,7 +40,7 @@ def embed_text(text: str) -> list[float]:
 
 
 def store_chunks(db: Session, scan_id: int, chunks: list[dict[str, str]]) -> None:
-    """Embed and store up to 120 code chunks for a scan."""
+    """Embed and store up to 60 code chunks for a scan."""
     rows = [
         CodeChunk(
             scan_id=scan_id,
@@ -49,7 +49,7 @@ def store_chunks(db: Session, scan_id: int, chunks: list[dict[str, str]]) -> Non
             content=c["content"],
             embedding=embed_text(f"{c['file']} {c['name']}\n{c['content']}"),
         )
-        for c in chunks[:120]
+        for c in chunks[:60]
     ]
     db.add_all(rows)
     db.commit()

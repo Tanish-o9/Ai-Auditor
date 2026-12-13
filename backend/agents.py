@@ -1,6 +1,7 @@
 """LangGraph multi-agent audit workflow using LiteLLM."""
 
 import json
+import logging
 import os
 import re
 import time
@@ -9,6 +10,8 @@ import litellm
 from langgraph.graph import END, START, StateGraph
 from models import Finding
 from observability import record_llm_call
+
+logger = logging.getLogger(__name__)
 
 ALLOWED_STATUSES = {"Done", "Missing", "Unverified"}
 MAX_OUTPUT_TOKENS = 1500
@@ -50,7 +53,7 @@ def _run_agent(category: str, state: AuditState) -> list[Finding]:
     )
     t0 = time.perf_counter()
     try:
-        res = litellm.completion(model=model, messages=[{"role": "user", "content": prompt}], temperature=0, max_tokens=MAX_OUTPUT_TOKENS, timeout=30)
+        res = litellm.completion(model=model, messages=[{"role": "user", "content": prompt}], temperature=0, max_tokens=MAX_OUTPUT_TOKENS, timeout=20)
         latency_ms = (time.perf_counter() - t0) * 1000
         usage = getattr(res, "usage", None)
         p_tok = int(getattr(usage, "prompt_tokens", 0) or 0)
@@ -84,6 +87,7 @@ def _run_agent(category: str, state: AuditState) -> list[Finding]:
             ))
         return findings
     except Exception as exc:
+        logger.warning("Agent %s fallback (%s): %s", category, type(exc).__name__, str(exc)[:120])
         return [Finding(
             check=c, category=category, status="Unverified", severity="info",
             evidence=f"Agent could not verify ({type(exc).__name__})",

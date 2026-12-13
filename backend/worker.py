@@ -1,5 +1,6 @@
 """Celery worker and background scan task for AI Auditor."""
 
+import logging
 import os
 from pathlib import Path
 from celery import Celery
@@ -10,6 +11,8 @@ from db import FindingRow, Scan, SessionLocal, User, init_db
 from embeddings import delete_scan_chunks, query_relevant_chunks, store_chunks
 from repo import check_repo_size, cleanup_repo, clone_repo_shallow
 from scanners import run_all_scanners
+
+logger = logging.getLogger(__name__)
 
 REDIS_URL = os.getenv("REDIS_URL", "redis://redis:6379/0")
 
@@ -57,7 +60,9 @@ def run_scan_task(scan_id: int, repo_url: str) -> None:
         db.add_all([FindingRow(scan_id=scan_id, **f.model_dump()) for f in findings])
         scan.status = "done"
         db.commit()
+        logger.info("Scan %s completed with %d findings", scan_id, len(findings))
     except Exception as exc:
+        logger.exception("Scan %s failed: %s", scan_id, exc)
         db.rollback()
         scan = db.get(Scan, scan_id)
         if scan:
