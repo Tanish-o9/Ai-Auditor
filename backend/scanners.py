@@ -70,7 +70,7 @@ def run_semgrep(repo_dir: Path) -> list[Finding]:
 
 def run_bandit(repo_dir: Path) -> list[Finding]:
     """Run Bandit Python security linter on the repository."""
-    proc = _run_cmd(["bandit", "-r", str(repo_dir), "-s", "B101", "-x", "*/tests/*,*/test_*", "-f", "json", "-q"], repo_dir)
+    proc = _run_cmd(["bandit", "-r", str(repo_dir), "-s", "B101", "-x", "*/tests/*", "-f", "json", "-q"], repo_dir)
     if proc is None or proc.returncode not in (0, 1):
         return _not_checked("bandit", "Bandit missing or failed")
     data = _parse_json(proc.stdout)
