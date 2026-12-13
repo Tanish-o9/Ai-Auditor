@@ -24,7 +24,21 @@ export default function HomePage() {
   const [ghToken, setGhToken] = useState("");
   const [tokenMsg, setTokenMsg] = useState<string | null>(null);
 
-  useEffect(() => { checkHealth().then((d) => setHealth(d.status)).catch(() => setHealth("unreachable")); }, []);
+  useEffect(() => {
+    let active = true;
+    const poll = () => {
+      checkHealth()
+        .then((d) => { if (active) setHealth(d.status); })
+        .catch(() => {
+          if (active) {
+            setHealth("waking up...");
+            setTimeout(() => { if (active) poll(); }, 3000);
+          }
+        });
+    };
+    poll();
+    return () => { active = false; };
+  }, []);
   useEffect(() => { if (token) listScans(token).then(setScans).catch(() => {}); }, [token]);
 
   useEffect(() => {

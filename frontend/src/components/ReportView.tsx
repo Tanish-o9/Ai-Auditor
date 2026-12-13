@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Check, Copy, Download, RotateCw, Sparkles } from "lucide-react";
 import { buildCompleteFixPrompt, downloadMarkdownFile, explainScan, type ExplainSummary, type Finding, type ScanSummary } from "@/lib/api";
 import { ExplainBox } from "./ExplainBox";
@@ -16,16 +16,30 @@ export function ReportView({
   scan: ScanSummary; findings: Finding[]; token: string; onRescan: (repoUrl: string) => void; onRefresh: () => Promise<void>;
 }) {
   const [filter, setFilter] = useState<string>("All");
+  const [catFilter, setCatFilter] = useState<string>("All");
   const [query, setQuery] = useState("");
   const [selectedIdx, setSelectedIdx] = useState(0);
   const [copied, setCopied] = useState<"one" | "all" | null>(null);
   const [summary, setSummary] = useState<ExplainSummary | null>(null);
   const [explaining, setExplaining] = useState(false);
+  const detailRef = useRef<HTMLDivElement | null>(null);
 
   const sorted = [...findings].sort((a, b) => (SEV_RANK[a.severity] ?? 9) - (SEV_RANK[b.severity] ?? 9));
   const q = query.trim().toLowerCase();
-  const visible = sorted.filter((f) => (filter === "All" || f.status === filter) && (!q || `${f.check} ${f.file ?? ""} ${f.evidence}`.toLowerCase().includes(q)));
+  const visible = sorted.filter(
+    (f) =>
+      (filter === "All" || f.status === filter) &&
+      (catFilter === "All" || f.category === catFilter) &&
+      (!q || `${f.check} ${f.file ?? ""} ${f.evidence}`.toLowerCase().includes(q))
+  );
   const active = visible[selectedIdx] ?? visible[0];
+
+  function selectFinding(idx: number) {
+    setSelectedIdx(idx);
+    if (typeof window !== "undefined" && window.innerWidth < 768) {
+      detailRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    }
+  }
   const counts = {
     Done: findings.filter((f) => f.status === "Done").length,
     Missing: findings.filter((f) => f.status === "Missing").length,
@@ -93,16 +107,32 @@ export function ReportView({
               </button>
             ))}
           </div>
-          <input value={query} onChange={(e) => { setQuery(e.target.value); setSelectedIdx(0); }} placeholder="Search check or file..."
-            className="w-48 rounded-[4px] border border-line bg-white px-2.5 py-1 text-xs text-ink placeholder:text-slateMuted focus:border-cobalt focus:outline-none" />
+          <div className="flex items-center gap-2">
+            <select value={catFilter} onChange={(e) => { setCatFilter(e.target.value); setSelectedIdx(0); }}
+              className="rounded-[4px] border border-line bg-white px-2 py-1 text-xs text-ink focus:border-cobalt focus:outline-none">
+              <option value="All">All categories</option>
+              <option value="security">Security</option>
+              <option value="ai_quality">AI Quality</option>
+              <option value="production_readiness">Prod Readiness</option>
+            </select>
+            <input value={query} onChange={(e) => { setQuery(e.target.value); setSelectedIdx(0); }} placeholder="Search check or file..."
+              className="w-44 rounded-[4px] border border-line bg-white px-2.5 py-1 text-xs text-ink placeholder:text-slateMuted focus:border-cobalt focus:outline-none" />
+          </div>
         </div>
       </div>
 
-      {active && (
+      {visible.length === 0 ? (
+        <div className="p-6 text-xs text-slateMuted">
+          No findings match the current filter.{" "}
+          <button type="button" onClick={() => { setFilter("All"); setCatFilter("All"); setQuery(""); setSelectedIdx(0); }} className="font-medium text-cobalt hover:underline">
+            Reset filters
+          </button>
+        </div>
+      ) : active && (
         <div className="grid grid-cols-1 divide-y divide-line md:grid-cols-12 md:divide-x md:divide-y-0">
           <div className="max-h-[520px] divide-y divide-line overflow-y-auto md:col-span-5">
             {visible.map((f, i) => (
-              <button key={`${f.check}-${i}`} type="button" onClick={() => setSelectedIdx(i)}
+              <button key={`${f.check}-${i}`} type="button" onClick={() => selectFinding(i)}
                 className={cn("flex w-full items-start justify-between gap-3 px-4 py-3 text-left hover:bg-mist", i === selectedIdx && "border-l-2 border-l-cobalt bg-mist")}>
                 <div className="flex min-w-0 items-start gap-2.5">
                   <StatusSwatch status={f.status} />
@@ -115,7 +145,7 @@ export function ReportView({
               </button>
             ))}
           </div>
-          <div className="space-y-4 p-6 md:col-span-7">
+          <div ref={detailRef} className="space-y-4 p-6 md:col-span-7">
             <div>
               <h3 className="text-[18px] font-semibold text-ink">{active.check}</h3>
               <p className="mt-1 text-xs text-slateMuted">Category: {active.category.replace("_", " ")} · Status: {active.status} · Severity: {active.severity}</p>
