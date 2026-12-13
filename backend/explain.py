@@ -28,12 +28,13 @@ def explain_report(repo_url: str, rows: list) -> dict:
     ]
     model = os.getenv("LLM_MODEL", "gemini/gemini-2.5-flash")
     prompt = (
-        f"Explain this AI Auditor scan for {repo_url} to a developer in simple, crystal-clear English.\n"
+        f"Explain this AI Auditor scan for {repo_url} to a developer in crisp, point-to-point English.\n"
+        "Do NOT use markdown backticks, bold asterisks, or bullet symbols inside strings.\n"
         "Return ONLY valid JSON with keys:\n"
-        '- "verdict": 1-2 simple sentences on what this repo is and its overall health.\n'
-        '- "good": array of 2-4 short plain sentences on what passed or is safe.\n'
-        '- "fix_first": array of 2-5 short plain sentences on real issues worth fixing (ignore test-file dummy strings).\n'
-        '- "ignore_note": 1-2 sentences explaining why Not checked/Unverified or non-AI checks appeared.\n\n'
+        '- "verdict": 1-2 short, clear sentences on what this repo is and its overall health.\n'
+        '- "good": array of 2-4 concise, one-line points on what passed or is safe.\n'
+        '- "fix_first": array of 2-5 concise, one-line action points on real issues worth fixing (ignore test-file dummy strings).\n'
+        '- "ignore_note": 1-2 short sentences explaining why any Not checked/Unverified or non-applicable checks appeared.\n\n'
         + "\n".join(lines)
     )
     try:

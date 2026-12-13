@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { Check, Copy, Download, RotateCw, Sparkles } from "lucide-react";
 import { buildFixPrompt, downloadMarkdownFile, explainScan, type ExplainSummary, type Finding, type ScanSummary } from "@/lib/api";
+import { ExplainBox } from "./ExplainBox";
 import { ExtrasPanel } from "./ExtrasPanel";
 import { Button, cn, StatusSwatch, statusClass } from "./ui";
 
@@ -74,14 +75,7 @@ export function ReportView({
             </button>
           </div>
         </div>
-        {summary && (
-          <div className="mt-4 space-y-2 rounded-[4px] border border-line bg-white p-4 text-xs text-ink">
-            <p className="font-semibold text-ink">{summary.verdict}</p>
-            {summary.good.length > 0 && <p className="text-done"><strong>Passed:</strong> {summary.good.join(" · ")}</p>}
-            {summary.fix_first.length > 0 && <ul className="list-disc space-y-0.5 pl-4 text-missing">{summary.fix_first.map((x, i) => <li key={i}>{x}</li>)}</ul>}
-            {summary.ignore_note && <p className="text-slateMuted">{summary.ignore_note}</p>}
-          </div>
-        )}
+        {summary && <ExplainBox summary={summary} />}
         <div className="mt-4 flex flex-wrap gap-1" role="list" aria-label="Coverage map">
           {visible.map((f, i) => (
             <button key={`${f.check}-${i}`} type="button" onClick={() => setSelectedIdx(i)} aria-label={`${f.check}: ${f.status}`} title={`${f.check} (${f.status})`}
