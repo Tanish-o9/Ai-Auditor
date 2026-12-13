@@ -1,30 +1,24 @@
 "use client";
 
 import { useState } from "react";
-import { Check, Copy, Download, RotateCw } from "lucide-react";
-import { buildFixPrompt, buildMarkdownReport, type Finding, type ScanSummary } from "@/lib/api";
+import { Check, Copy, Download, RotateCw, Sparkles } from "lucide-react";
+import { buildFixPrompt, downloadMarkdownFile, explainScan, type Finding, type ScanSummary } from "@/lib/api";
 import { ExtrasPanel } from "./ExtrasPanel";
 import { Button, cn, StatusSwatch, statusClass } from "./ui";
 
 const SEV_RANK: Record<string, number> = { high: 0, critical: 0, medium: 1, low: 2, info: 3 };
 
 export function ReportView({
-  scan,
-  findings,
-  token,
-  onRescan,
-  onRefresh,
+  scan, findings, token, onRescan, onRefresh,
 }: {
-  scan: ScanSummary;
-  findings: Finding[];
-  token: string;
-  onRescan: (repoUrl: string) => void;
-  onRefresh: () => Promise<void>;
+  scan: ScanSummary; findings: Finding[]; token: string; onRescan: (repoUrl: string) => void; onRefresh: () => Promise<void>;
 }) {
   const [filter, setFilter] = useState<string>("All");
   const [query, setQuery] = useState("");
   const [selectedIdx, setSelectedIdx] = useState(0);
   const [copied, setCopied] = useState<"one" | "all" | null>(null);
+  const [summary, setSummary] = useState<string | null>(null);
+  const [explaining, setExplaining] = useState(false);
 
   const sorted = [...findings].sort((a, b) => (SEV_RANK[a.severity] ?? 9) - (SEV_RANK[b.severity] ?? 9));
   const q = query.trim().toLowerCase();
@@ -37,20 +31,18 @@ export function ReportView({
     "Not checked": findings.filter((f) => f.status === "Not checked").length,
   };
 
-  function downloadMd() {
-    const blob = new Blob([buildMarkdownReport(scan, findings)], { type: "text/markdown" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `ai-auditor-scan-${scan.id}.md`;
-    a.click();
-    URL.revokeObjectURL(url);
-  }
-
   async function copyText(text: string, mode: "one" | "all") {
     await navigator.clipboard.writeText(text);
     setCopied(mode);
     setTimeout(() => setCopied(null), 1500);
+  }
+
+  async function handleExplain() {
+    setExplaining(true);
+    try {
+      const res = await explainScan(scan.id, token);
+      setSummary(res.summary);
+    } finally { setExplaining(false); }
   }
 
   const allMissingPrompt = sorted.filter((f) => f.status === "Missing").map(buildFixPrompt).join("\n\n---\n\n");
@@ -66,6 +58,9 @@ export function ReportView({
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
+            <Button onClick={handleExplain} disabled={explaining} className="px-3 py-1.5 text-xs">
+              <Sparkles className="mr-1 h-3.5 w-3.5" /> {explaining ? "Explaining..." : "Explain Report"}
+            </Button>
             {counts.Missing > 0 && (
               <button type="button" onClick={() => copyText(allMissingPrompt, "all")} className="inline-flex items-center gap-1 rounded-[6px] border border-line bg-white px-2.5 py-1.5 text-xs font-medium text-ink hover:border-cobalt">
                 {copied === "all" ? <Check className="h-3.5 w-3.5 text-done" /> : <Copy className="h-3.5 w-3.5" />}
@@ -75,19 +70,22 @@ export function ReportView({
             <button type="button" onClick={() => onRescan(scan.repo_url)} className="inline-flex items-center gap-1 rounded-[6px] border border-line bg-white px-2.5 py-1.5 text-xs font-medium text-ink hover:border-cobalt">
               <RotateCw className="h-3.5 w-3.5" /> Re-scan
             </button>
-            <button type="button" onClick={downloadMd} className="inline-flex items-center gap-1 rounded-[6px] border border-line bg-white px-2.5 py-1.5 text-xs font-medium text-ink hover:border-cobalt">
+            <button type="button" onClick={() => downloadMarkdownFile(scan, findings)} className="inline-flex items-center gap-1 rounded-[6px] border border-line bg-white px-2.5 py-1.5 text-xs font-medium text-ink hover:border-cobalt">
               <Download className="h-3.5 w-3.5" /> Markdown
             </button>
           </div>
         </div>
-
+        {summary && (
+          <div className="mt-4 whitespace-pre-wrap rounded-[4px] border border-line bg-white p-4 text-xs leading-relaxed text-ink">
+            {summary}
+          </div>
+        )}
         <div className="mt-4 flex flex-wrap gap-1" role="list" aria-label="Coverage map">
           {visible.map((f, i) => (
             <button key={`${f.check}-${i}`} type="button" onClick={() => setSelectedIdx(i)} aria-label={`${f.check}: ${f.status}`} title={`${f.check} (${f.status})`}
               className={cn("h-6 w-5 focus:outline-none focus:ring-2 focus:ring-cobalt", statusClass(f.status), i === selectedIdx && "ring-2 ring-cobalt ring-offset-1")} />
           ))}
         </div>
-
         <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-xs">
           <div className="flex flex-wrap items-center gap-2">
             {(["All", "Missing", "Done", "Unverified", "Not checked"] as const).map((label) => (

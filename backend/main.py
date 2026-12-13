@@ -15,6 +15,7 @@ from sqlalchemy.orm import Session
 from attacks import run_attack_tests
 from auth import encrypt_token, get_current_user
 from db import CodeChunk, FindingRow, Scan, User, get_db, init_db
+from explain import explain_report
 from models import AttackTestRequest, Finding, RagEvalRequest, ScanCreated, ScanRequest, ScanSummary
 from rag_eval import evaluate_rag_samples
 from scoring import compute_score
@@ -149,3 +150,11 @@ def run_scan_rag_eval(
     db.add_all([FindingRow(scan_id=scan_id, **f.model_dump()) for f in findings])
     db.commit()
     return findings
+
+
+@app.post("/scans/{scan_id}/explain")
+def explain_scan_report(scan_id: int, user: User = Depends(get_current_user), db: Session = Depends(get_db)) -> dict[str, str]:
+    """Generate a plain-language explanation for a completed scan report."""
+    scan = _owned_scan(scan_id, user, db)
+    rows = db.query(FindingRow).filter(FindingRow.scan_id == scan_id).all()
+    return {"summary": explain_report(scan.repo_url, rows)}

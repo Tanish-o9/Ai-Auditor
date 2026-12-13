@@ -66,6 +66,19 @@ export const runRagEval = (id: number, samples: RagSample[], token: string) =>
     method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ samples }),
   });
 
+export const explainScan = (id: number, token: string) =>
+  request<{ summary: string }>(`/scans/${id}/explain`, token, { method: "POST" });
+
+export function downloadMarkdownFile(scan: ScanSummary, findings: Finding[]): void {
+  const blob = new Blob([buildMarkdownReport(scan, findings)], { type: "text/markdown" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = `ai-auditor-scan-${scan.id}.md`;
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
 export function buildFixPrompt(f: Finding): string {
   const loc = f.file ? `${f.file}${f.line ? `:${f.line}` : ""}` : "the codebase";
   return `Fix '${f.check}' (${f.severity}) in ${loc}.\nEvidence: ${f.evidence}\nGuidance: ${f.fix}`;

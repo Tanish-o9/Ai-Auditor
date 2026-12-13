@@ -1,0 +1,41 @@
+"""Tests for plain-language report explanation endpoint."""
+
+from pathlib import Path
+from unittest.mock import patch
+import jwt
+import pytest
+from fastapi.testclient import TestClient
+from sqlalchemy import create_engine
+from sqlalchemy.orm import sessionmaker
+import auth as auth_mod
+import db as db_mod
+from main import app
+
+
+@pytest.fixture()
+def exp_client(tmp_path: Path):
+    """Provide an authenticated TestClient backed by an isolated SQLite DB."""
+    eng = create_engine(f"sqlite:///{tmp_path / 'exp.db'}", connect_args={"check_same_thread": False})
+    session_cls = sessionmaker(bind=eng, autoflush=False, autocommit=False)
+    db_mod.Base.metadata.create_all(bind=eng)
+    with patch.object(db_mod, "engine", eng), patch.object(db_mod, "SessionLocal", session_cls):
+        yield TestClient(app)
+
+
+def test_explain_report_llm_and_fallback(exp_client: TestClient) -> None:
+    """POST /scans/{id}/explain returns LLM explanation or clean fallback."""
+    headers = {"Authorization": f"Bearer {jwt.encode({'sub': 'exp-user'}, auth_mod._auth_secret(), algorithm='HS256')}"}
+    with patch("main.run_scan_task.delay"):
+        scan_id = exp_client.post("/scans", json={"repo_url": "https://github.com/octocat/Hello-World"}, headers=headers).json()["scan_id"]
+
+    msg = type("Msg", (), {"content": "1. Safe\n2. Fix README"})()
+    resp = type("Resp", (), {"choices": [type("C", (), {"message": msg})()]})()
+    with patch("explain.litellm.completion", return_value=resp):
+        res = exp_client.post(f"/scans/{scan_id}/explain", headers=headers)
+    assert res.status_code == 200
+    assert "Fix README" in res.json()["summary"]
+
+    with patch("explain.litellm.completion", side_effect=RuntimeError("offline")):
+        fb = exp_client.post(f"/scans/{scan_id}/explain", headers=headers)
+    assert fb.status_code == 200
+    assert "No findings" in fb.json()["summary"]
