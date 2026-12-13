@@ -2,9 +2,10 @@
 
 import { useState } from "react";
 import { Check, Copy, Download, RotateCw, Sparkles } from "lucide-react";
-import { buildFixPrompt, downloadMarkdownFile, explainScan, type ExplainSummary, type Finding, type ScanSummary } from "@/lib/api";
+import { buildCompleteFixPrompt, downloadMarkdownFile, explainScan, type ExplainSummary, type Finding, type ScanSummary } from "@/lib/api";
 import { ExplainBox } from "./ExplainBox";
 import { ExtrasPanel } from "./ExtrasPanel";
+import { FixPromptBox } from "./FixPromptBox";
 import { Button, cn, StatusSwatch, statusClass } from "./ui";
 
 const SEV_RANK: Record<string, number> = { high: 0, critical: 0, medium: 1, low: 2, info: 3 };
@@ -45,7 +46,7 @@ export function ReportView({
     } finally { setExplaining(false); }
   }
 
-  const allMissingPrompt = sorted.filter((f) => f.status === "Missing").map(buildFixPrompt).join("\n\n---\n\n");
+  const allMissingPrompt = buildCompleteFixPrompt(scan.repo_url, sorted);
 
   return (
     <section className="border border-line bg-white">
@@ -129,12 +130,7 @@ export function ReportView({
               <p className="text-xs font-semibold text-ink">How to fix</p>
               <p className="mt-1 text-sm text-slateMuted">{active.fix}</p>
             </div>
-            {active.status !== "Done" && (
-              <Button onClick={() => copyText(buildFixPrompt(active), "one")}>
-                {copied === "one" ? <Check className="mr-1.5 h-4 w-4" /> : <Copy className="mr-1.5 h-4 w-4" />}
-                {copied === "one" ? "Copied" : "Copy fix prompt"}
-              </Button>
-            )}
+            <FixPromptBox active={active} repoUrl={scan.repo_url} findings={sorted} />
           </div>
         </div>
       )}

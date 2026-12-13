@@ -88,7 +88,29 @@ export function downloadMarkdownFile(scan: ScanSummary, findings: Finding[]): vo
 
 export function buildFixPrompt(f: Finding): string {
   const loc = f.file ? `${f.file}${f.line ? `:${f.line}` : ""}` : "the codebase";
-  return `Fix '${f.check}' (${f.severity}) in ${loc}.\nEvidence: ${f.evidence}\nGuidance: ${f.fix}`;
+  return [
+    `Fix this ${f.severity} issue in ${loc}:`,
+    `- Check: ${f.check}`,
+    `- Evidence: ${f.evidence}`,
+    `- Fix: ${f.fix}`,
+    "Keep changes minimal, preserve existing behavior, and run tests to verify.",
+  ].join("\n");
+}
+
+export function buildCompleteFixPrompt(repoUrl: string, findings: Finding[]): string {
+  const missing = findings.filter((f) => f.status === "Missing");
+  if (missing.length === 0) return "No missing issues to fix.";
+  const items = missing.map((f, i) => {
+    const loc = f.file ? `${f.file}${f.line ? `:${f.line}` : ""}` : "repo";
+    return `${i + 1}. [${f.severity.toUpperCase()}] ${f.check} (${loc})\n   Evidence: ${f.evidence}\n   Fix: ${f.fix}`;
+  });
+  return [
+    `Fix all ${missing.length} missing issues in ${repoUrl} one by one:`,
+    "",
+    ...items,
+    "",
+    "After fixing each item, run the test suite and verify no regressions.",
+  ].join("\n");
 }
 
 export function buildMarkdownReport(scan: ScanSummary, findings: Finding[]): string {
