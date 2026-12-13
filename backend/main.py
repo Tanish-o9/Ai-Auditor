@@ -2,7 +2,7 @@
 
 import os
 from contextlib import asynccontextmanager
-from fastapi import Depends, FastAPI, HTTPException
+from fastapi import BackgroundTasks, Depends, FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 from sqlalchemy import desc
@@ -75,14 +75,20 @@ def save_github_token(
 
 @app.post("/scans", response_model=ScanCreated, status_code=202)
 def create_scan(
-    payload: ScanRequest, user: User = Depends(get_current_user), db: Session = Depends(get_db),
+    payload: ScanRequest,
+    background_tasks: BackgroundTasks,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
 ) -> ScanCreated:
     """Queue a background repository scan and return its ID immediately."""
     scan = Scan(user_id=user.id, repo_url=payload.repo_url, status="queued")
     db.add(scan)
     db.commit()
     db.refresh(scan)
-    run_scan_task.delay(scan.id, scan.repo_url)
+    try:
+        run_scan_task.delay(scan.id, scan.repo_url)
+    except Exception:
+        background_tasks.add_task(run_scan_task, scan.id, scan.repo_url)
     return ScanCreated(scan_id=scan.id, status=scan.status)
 
 

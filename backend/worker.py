@@ -14,7 +14,12 @@ from scanners import run_all_scanners
 REDIS_URL = os.getenv("REDIS_URL", "redis://redis:6379/0")
 
 celery_app = Celery("ai_auditor", broker=REDIS_URL, backend=REDIS_URL)
-celery_app.conf.update(task_soft_time_limit=300, task_time_limit=360)
+celery_app.conf.update(
+    task_soft_time_limit=300,
+    task_time_limit=360,
+    broker_connection_retry_on_startup=False,
+    broker_transport_options={"max_retries": 0, "socket_connect_timeout": 2},
+)
 
 
 @celery_app.task(name="run_scan_task")
