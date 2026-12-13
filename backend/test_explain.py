@@ -1,5 +1,6 @@
-"""Tests for plain-language report explanation endpoint."""
+"""Tests for structured plain-language report explanation endpoint."""
 
+import json
 from pathlib import Path
 from unittest.mock import patch
 import jwt
@@ -23,7 +24,7 @@ def exp_client(tmp_path: Path):
 
 
 def test_explain_report_llm_and_fallback(exp_client) -> None:
-    """POST /scans/{id}/explain returns LLM explanation or clean fallback."""
+    """POST /scans/{id}/explain returns structured LLM explanation or fallback."""
     client, session_cls = exp_client
     headers = {"Authorization": f"Bearer {jwt.encode({'sub': 'exp-user'}, auth_mod._auth_secret(), algorithm='HS256')}"}
     with patch("main.run_scan_task.delay"):
@@ -34,14 +35,15 @@ def test_explain_report_llm_and_fallback(exp_client) -> None:
     db.commit()
     db.close()
 
-    msg = type("Msg", (), {"content": "1. Safe\n2. Fix README"})()
+    payload = {"verdict": "Needs a README.", "good": ["No secrets"], "fix_first": ["Add README.md"], "ignore_note": "Semgrep skipped."}
+    msg = type("Msg", (), {"content": json.dumps(payload)})()
     resp = type("Resp", (), {"choices": [type("C", (), {"message": msg})()]})()
     with patch("explain.litellm.completion", return_value=resp):
         res = client.post(f"/scans/{scan_id}/explain", headers=headers)
     assert res.status_code == 200
-    assert "Fix README" in res.json()["summary"]
+    assert res.json()["verdict"] == "Needs a README."
 
     with patch("explain.litellm.completion", side_effect=RuntimeError("offline")):
         fb = client.post(f"/scans/{scan_id}/explain", headers=headers)
     assert fb.status_code == 200
-    assert "Missing: 1" in fb.json()["summary"]
+    assert "0 passed out of 1 checks" in fb.json()["verdict"]

@@ -66,8 +66,15 @@ export const runRagEval = (id: number, samples: RagSample[], token: string) =>
     method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ samples }),
   });
 
+export interface ExplainSummary {
+  verdict: string;
+  good: string[];
+  fix_first: string[];
+  ignore_note: string;
+}
+
 export const explainScan = (id: number, token: string) =>
-  request<{ summary: string }>(`/scans/${id}/explain`, token, { method: "POST" });
+  request<ExplainSummary>(`/scans/${id}/explain`, token, { method: "POST" });
 
 export function downloadMarkdownFile(scan: ScanSummary, findings: Finding[]): void {
   const blob = new Blob([buildMarkdownReport(scan, findings)], { type: "text/markdown" });

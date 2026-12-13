@@ -1,39 +1,53 @@
-"""Plain-language summary generator for completed scan reports."""
+"""Structured plain-language summary generator for completed scan reports."""
 
+import json
 import os
 import litellm
 
 
-def _fallback_summary(repo_url: str, rows: list) -> str:
-    """Return a deterministic summary if LLM explanation is unavailable."""
-    done = sum(1 for r in rows if r.status == "Done")
+def _fallback_summary(repo_url: str, rows: list) -> dict:
+    """Return a clean structured summary if LLM explanation is unavailable."""
+    done = [r for r in rows if r.status == "Done"]
     missing = [r for r in rows if r.status == "Missing"]
-    not_checked = sum(1 for r in rows if r.status == "Not checked")
-    top = ", ".join(f"{r.check} ({r.file or 'repo'})" for r in missing[:5]) or "None"
-    return (
-        f"Repository: {repo_url}\n"
-        f"Passed: {done}/{len(rows)} Done | Missing: {len(missing)} | Not checked: {not_checked}\n"
-        f"Top items to review: {top}"
-    )
+    skipped = sum(1 for r in rows if r.status in ("Not checked", "Unverified"))
+    return {
+        "verdict": f"{repo_url.replace('https://github.com/', '')}: {len(done)} passed out of {len(rows)} checks, {len(missing)} need attention.",
+        "good": [f"{r.check} ({r.file or 'repo'})" for r in done[:4]] or ["No passing checks recorded yet."],
+        "fix_first": [f"{r.check} in {r.file or 'repo'}: {r.fix}" for r in missing[:5]] or ["No critical issues found."],
+        "ignore_note": f"{skipped} check(s) were skipped because local tools (like Semgrep/Gitleaks) or AI keys were unavailable.",
+    }
 
 
-def explain_report(repo_url: str, rows: list) -> str:
-    """Explain the scan report in plain language using LiteLLM or fallback."""
+def explain_report(repo_url: str, rows: list) -> dict:
+    """Explain the scan report in 4 clear, jargon-free sections."""
     if not rows:
-        return "No findings recorded for this scan yet."
+        return {"verdict": "No findings recorded for this scan yet.", "good": [], "fix_first": [], "ignore_note": ""}
     lines = [
         f"[{r.status}] {r.check} ({r.category}, {r.severity}) {r.file or ''}: {r.evidence[:120]}"
         for r in rows[:40]
     ]
     model = os.getenv("LLM_MODEL", "gemini/gemini-2.5-flash")
     prompt = (
-        f"Explain this AI Auditor report for {repo_url} in simple, clear bullet points:\n"
-        "1. What is Done / safe\n2. Which Missing items are real issues to fix first\n"
-        "3. Why any Not checked / Unverified items happened (e.g. non-AI repo or missing local tool)\n"
-        "Keep it concise and practical.\n\n" + "\n".join(lines)
+        f"Explain this AI Auditor scan for {repo_url} to a developer in simple, crystal-clear English.\n"
+        "Return ONLY valid JSON with keys:\n"
+        '- "verdict": 1-2 simple sentences on what this repo is and its overall health.\n'
+        '- "good": array of 2-4 short plain sentences on what passed or is safe.\n'
+        '- "fix_first": array of 2-5 short plain sentences on real issues worth fixing (ignore test-file dummy strings).\n'
+        '- "ignore_note": 1-2 sentences explaining why Not checked/Unverified or non-AI checks appeared.\n\n'
+        + "\n".join(lines)
     )
     try:
-        res = litellm.completion(model=model, messages=[{"role": "user", "content": prompt}], temperature=0.2, max_tokens=500)
-        return (res.choices[0].message.content or "").strip() or _fallback_summary(repo_url, rows)
+        res = litellm.completion(model=model, messages=[{"role": "user", "content": prompt}], temperature=0.2, max_tokens=1500)
+        raw = (res.choices[0].message.content or "").strip()
+        raw = raw.removeprefix("```json").removeprefix("```").removesuffix("```").strip()
+        data = json.loads(raw)
+        if not isinstance(data, dict) or "verdict" not in data:
+            raise ValueError("Invalid summary JSON")
+        return {
+            "verdict": str(data.get("verdict", "")),
+            "good": [str(x) for x in data.get("good", [])][:5],
+            "fix_first": [str(x) for x in data.get("fix_first", [])][:6],
+            "ignore_note": str(data.get("ignore_note", "")),
+        }
     except Exception:
         return _fallback_summary(repo_url, rows)

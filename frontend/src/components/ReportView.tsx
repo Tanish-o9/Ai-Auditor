@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { Check, Copy, Download, RotateCw, Sparkles } from "lucide-react";
-import { buildFixPrompt, downloadMarkdownFile, explainScan, type Finding, type ScanSummary } from "@/lib/api";
+import { buildFixPrompt, downloadMarkdownFile, explainScan, type ExplainSummary, type Finding, type ScanSummary } from "@/lib/api";
 import { ExtrasPanel } from "./ExtrasPanel";
 import { Button, cn, StatusSwatch, statusClass } from "./ui";
 
@@ -17,7 +17,7 @@ export function ReportView({
   const [query, setQuery] = useState("");
   const [selectedIdx, setSelectedIdx] = useState(0);
   const [copied, setCopied] = useState<"one" | "all" | null>(null);
-  const [summary, setSummary] = useState<string | null>(null);
+  const [summary, setSummary] = useState<ExplainSummary | null>(null);
   const [explaining, setExplaining] = useState(false);
 
   const sorted = [...findings].sort((a, b) => (SEV_RANK[a.severity] ?? 9) - (SEV_RANK[b.severity] ?? 9));
@@ -40,8 +40,7 @@ export function ReportView({
   async function handleExplain() {
     setExplaining(true);
     try {
-      const res = await explainScan(scan.id, token);
-      setSummary(res.summary);
+      setSummary(await explainScan(scan.id, token));
     } finally { setExplaining(false); }
   }
 
@@ -76,8 +75,11 @@ export function ReportView({
           </div>
         </div>
         {summary && (
-          <div className="mt-4 whitespace-pre-wrap rounded-[4px] border border-line bg-white p-4 text-xs leading-relaxed text-ink">
-            {summary}
+          <div className="mt-4 space-y-2 rounded-[4px] border border-line bg-white p-4 text-xs text-ink">
+            <p className="font-semibold text-ink">{summary.verdict}</p>
+            {summary.good.length > 0 && <p className="text-done"><strong>Passed:</strong> {summary.good.join(" · ")}</p>}
+            {summary.fix_first.length > 0 && <ul className="list-disc space-y-0.5 pl-4 text-missing">{summary.fix_first.map((x, i) => <li key={i}>{x}</li>)}</ul>}
+            {summary.ignore_note && <p className="text-slateMuted">{summary.ignore_note}</p>}
           </div>
         )}
         <div className="mt-4 flex flex-wrap gap-1" role="list" aria-label="Coverage map">
