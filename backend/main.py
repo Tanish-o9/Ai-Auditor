@@ -55,11 +55,13 @@ def _owned_scan(scan_id: int, user: User, db: Session) -> Scan:
 
 
 def _to_summary(scan: Scan, db: Session) -> ScanSummary:
-    """Build ScanSummary with computed score from persisted findings."""
+    """Build ScanSummary with computed score and counts from persisted findings."""
     rows = db.query(FindingRow).filter(FindingRow.scan_id == scan.id).all()
+    done_count = sum(1 for r in rows if r.status == "Done")
     return ScanSummary(
         id=scan.id, repo_url=scan.repo_url, status=scan.status,
-        score=compute_score(rows), error=scan.error, created_at=scan.created_at,
+        score=compute_score(rows), done_count=done_count, total_count=len(rows),
+        error=scan.error, created_at=scan.created_at,
     )
 
 

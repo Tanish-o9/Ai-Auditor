@@ -127,7 +127,7 @@ export default function HomePage() {
                   className="flex w-full items-center justify-between rounded-lg border border-slate-800 bg-slate-950 px-3 py-2 text-left text-xs hover:border-slate-700"
                 >
                   <span className="truncate font-mono text-slate-200">#{s.id} {s.repo_url}</span>
-                  <span className="ml-3 shrink-0 font-mono text-slate-400">{s.status} {s.status === "done" ? `(${s.score}/100)` : ""}</span>
+                  <span className="ml-3 shrink-0 font-mono text-slate-400">{s.status} {s.status === "done" ? `(${s.done_count}/${s.total_count} Done)` : ""}</span>
                 </button>
               ))}
             </Card>

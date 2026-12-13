@@ -34,8 +34,8 @@ export function ReportView({ scan, findings }: { scan: ScanSummary; findings: Fi
           <p className="text-xs text-slate-400">{scan.repo_url}</p>
         </div>
         <div className="flex items-center gap-3">
-          <span className="rounded-lg bg-slate-950 px-3 py-1.5 font-mono text-lg font-bold text-indigo-400">
-            {scan.score}/100
+          <span className="rounded-lg bg-slate-950 px-3 py-1.5 font-mono text-sm font-bold text-indigo-400">
+            {findings.filter((f) => f.status === "Done").length} / {findings.length} Done
           </span>
           <Button onClick={downloadMd} className="bg-slate-800 hover:bg-slate-700">
             <Download className="mr-1.5 h-4 w-4" /> Markdown

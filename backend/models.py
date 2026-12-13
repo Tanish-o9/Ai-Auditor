@@ -51,6 +51,8 @@ class ScanSummary(BaseModel):
     repo_url: str
     status: str
     score: int = 0
+    done_count: int = 0
+    total_count: int = 0
     error: str | None = None
     created_at: datetime
 

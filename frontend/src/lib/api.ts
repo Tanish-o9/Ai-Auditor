@@ -14,6 +14,8 @@ export interface ScanSummary {
   repo_url: string;
   status: string;
   score: number;
+  done_count: number;
+  total_count: number;
   error: string | null;
   created_at: string;
 }
@@ -51,9 +53,10 @@ export function buildFixPrompt(f: Finding): string {
 }
 
 export function buildMarkdownReport(scan: ScanSummary, findings: Finding[]): string {
+  const doneCount = findings.filter((f) => f.status === "Done").length;
   const lines = [
     `# AI Auditor Report — ${scan.repo_url}`,
-    `Score: ${scan.score}/100 | Status: ${scan.status}`,
+    `Done: ${doneCount}/${findings.length} | Status: ${scan.status}`,
     "",
   ];
   for (const f of findings) {
