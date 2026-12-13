@@ -50,7 +50,7 @@ def _run_agent(category: str, state: AuditState) -> list[Finding]:
     )
     t0 = time.perf_counter()
     try:
-        res = litellm.completion(model=model, messages=[{"role": "user", "content": prompt}], temperature=0, max_tokens=MAX_OUTPUT_TOKENS)
+        res = litellm.completion(model=model, messages=[{"role": "user", "content": prompt}], temperature=0, max_tokens=MAX_OUTPUT_TOKENS, timeout=30)
         latency_ms = (time.perf_counter() - t0) * 1000
         usage = getattr(res, "usage", None)
         p_tok = int(getattr(usage, "prompt_tokens", 0) or 0)
